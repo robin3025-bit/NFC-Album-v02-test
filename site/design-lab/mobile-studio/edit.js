@@ -1,4 +1,4 @@
-let editingView=false;let dashboard=false;let savedSnapshot=null;let savedMessage='';const oldRender=render;const oldBind=bind;const oldNav=nav;const oldGo=go;const oldNext=$('#next').onclick;const oldBack=$('#back').onclick;
+let editingView=false;let dashboard=false;let savedSnapshot=null;let savedMessage='';const oldRender=render;const oldBind=bind;const oldNav=nav;const oldNext=$('#next').onclick;const oldBack=$('#back').onclick;
 function snapshot(){return JSON.stringify(state)}
 function changed(){return savedSnapshot!==null&&snapshot()!==savedSnapshot}
 function differences(){if(savedSnapshot===null)return [];let saved=JSON.parse(savedSnapshot);return [['앨범 정보',state.title!==saved.title||state.note!==saved.note],['사진',JSON.stringify(state.photos)!==JSON.stringify(saved.photos)],['음악',JSON.stringify(state.tracks)!==JSON.stringify(saved.tracks)],['디자인',state.category!==saved.category||state.theme!==saved.theme]].filter(x=>x[1]).map(x=>x[0])}
@@ -47,6 +47,7 @@ nav=function(){
     return;
   }
 
+  updateDraftControls();
   const dirty=changed();
   if(home){
     const message=dirty?'저장하지 않은 변경 사항이 있습니다.':savedMessage||'저장됨';
@@ -63,7 +64,56 @@ nav=function(){
 };
 render=function(){if(!editingView){oldRender();return}nav();sc.className='screen-in';sc.innerHTML=dashboard?editDashboard():[info,photos,music,design,finish][step]();if(dashboard){sc.querySelectorAll('[data-edit-section]').forEach(b=>b.onclick=()=>{dashboard=false;step=+b.dataset.editSection;render();$('#scroll').scrollTop=0})}else{oldBind();if(step===0){sc.querySelector('h1').innerHTML='앨범 <u>정보 수정</u>';sc.querySelector('.desc').textContent='앨범 제목과 소개를 수정하세요.';sc.querySelector('.hero')?.remove()}if(step===4){sc.querySelector('h1').innerHTML='감상 화면 <u>미리보기</u>';sc.querySelector('.desc').textContent='수정한 앨범의 감상 화면입니다.'}}sc.onanimationend=()=>sc.classList.remove('screen-in')};
 sc.addEventListener('input',()=>{if(editingView){requestAnimationFrame(nav)}},true);sc.addEventListener('change',()=>{if(editingView){requestAnimationFrame(nav)}},true);
-sc.addEventListener('click',e=>{let edit=e.target.closest('[data-edit]');if(!manager||!edit)return;e.stopImmediatePropagation();let album=albums.find(a=>String(a.id)===edit.dataset.edit);if(!album)return;state=structuredClone(album);savedSnapshot=snapshot();savedMessage='';showDashboard()},true);
-$('#manage').onclick=()=>{if(editingView&&!leave())return;editingView=false;dashboard=false;savedSnapshot=null;manager=true;render()};
-$('#back').onclick=()=>{if(!editingView){oldBack();return}if(!dashboard){showDashboard();return}if(!leave())return;editingView=false;dashboard=false;savedSnapshot=null;manager=true;render()};
-$('#next').onclick=()=>{if(!editingView){oldNext();return}if(!state.title.trim()){alert('앨범 제목을 입력해 주세요.');return}if(!state.photos.some(p=>p.user)&&!state.tracks.some(t=>t.user)){alert('사진 또는 음악을 하나 이상 추가해 주세요.');return}if(state.theme!==0){alert('완성된 테마를 선택해 주세요.');return}let current=albums.find(a=>a.id===state.id);if(!current){alert('원본 앨범을 찾을 수 없습니다.');return}let updated={...current,...structuredClone(state),id:current.id,private:current.private};let next=albums.map(a=>a.id===current.id?updated:a);try{localStorage.setItem(albumsKey,JSON.stringify(next));albums=next;state=structuredClone(updated);savedSnapshot=snapshot();savedMessage='수정 내용을 저장했습니다.';showDashboard()}catch(e){alert('저장 공간이 부족합니다. 파일 크기를 줄여 주세요.')}};
+sc.addEventListener('click',event=>{
+  const edit=event.target.closest('[data-edit]');
+  if(!manager||!edit)return;
+  const album=albums.find(item=>String(item.id)===edit.dataset.edit);
+  if(!album)return;
+  keepCreationForEdit();
+  state=structuredClone(album);
+  savedSnapshot=snapshot();
+  savedMessage='';
+  showDashboard();
+});
+
+function openAlbumList(){
+  if(editingView&&!leave())return;
+  flushDraft();
+  returnToCreation();
+  editingView=false;
+  dashboard=false;
+  savedSnapshot=null;
+  manager=true;
+  render();
+  $('#scroll').scrollTop=0;
+}
+
+$('#manage').onclick=openAlbumList;
+$('#back').onclick=()=>{
+  if(!editingView){oldBack();return}
+  if(!dashboard){showDashboard();return}
+  openAlbumList();
+};
+$('#next').onclick=()=>{
+  if(!editingView){oldNext();return}
+  const validation=albumValidation();
+  if(validation){alert(validation);return}
+  const current=albums.find(album=>album.id===state.id);
+  if(!current){alert('원본 앨범을 찾을 수 없습니다.');return}
+  const updated={...current,...structuredClone(state),id:current.id,private:current.private};
+  const next=albums.map(album=>album.id===current.id?updated:album);
+  try{
+    localStorage.setItem(albumsKey,JSON.stringify(next));
+  }catch{
+    alert('저장 공간이 부족합니다. 파일 크기를 줄여 주세요.');
+    return;
+  }
+  albums=next;
+  state=structuredClone(updated);
+  savedSnapshot=snapshot();
+  savedMessage='수정 내용을 저장했습니다.';
+  showDashboard();
+};
+
+render();
+initializeDraft();

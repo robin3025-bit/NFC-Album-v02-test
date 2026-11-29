@@ -1,1 +1,53 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>앨범 만들기 · 디자인 실험</title><link rel="stylesheet" href="style.css"></head><body><div class="app"><header><div class="brand">◒ <b>앨범 스튜디오</b></div><div class="header-actions"><button id="manage">내 앨범</button><select id="concept" aria-label="디자인 시안 선택"><option value="a">A 프리미엄</option><option value="b">B 크리에이티브</option><option value="c">C 아트</option></select></div></header><main id="scroll"><div class="step-label"><span id="eyebrow">CREATE YOUR STORY</span><span id="counter"></span></div><div id="screen"></div></main><footer><p id="edit-home-status" class="edit-home-status" role="status" hidden></p><div class="stepnav" id="steps" aria-label="제작 단계"></div><div class="actions"><button id="back" class="secondary">이전</button><button id="next" class="primary">다음</button></div></footer><audio id="audio" controls hidden></audio></div><script src="app.js"></script><script src="edit.js"></script></body></html>
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>앨범 만들기 · 디자인 실험</title>
+  <link rel="stylesheet" href="style.css?v=studio-tools">
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">◒ <b>앨범 스튜디오</b></div>
+      <div class="header-actions">
+        <button id="manage" type="button">
+          <span class="album-icon" aria-hidden="true"><span id="album-count">0</span></span>
+          <span>내 앨범</span>
+        </button>
+        <select id="concept" aria-label="디자인 시안 선택">
+          <option value="a">A 프리미엄</option>
+          <option value="b">B 크리에이티브</option>
+          <option value="c">C 아트</option>
+        </select>
+      </div>
+    </header>
+    <main id="scroll">
+      <div class="step-label"><span id="eyebrow">CREATE YOUR STORY</span><span id="counter"></span></div>
+      <section id="draft-choice" class="draft-panel" aria-labelledby="draft-heading" hidden>
+        <h2 id="draft-heading">임시저장한 앨범이 있어요</h2>
+        <p>마지막으로 작업한 단계부터 이어서 만들 수 있습니다.</p>
+        <div class="draft-actions">
+          <button type="button" class="primary" id="resume-draft">이어서 만들기</button>
+          <button type="button" class="secondary" id="discard-draft">새로 만들기</button>
+        </div>
+      </section>
+      <p id="draft-status" class="notice" role="status" hidden>임시저장을 사용할 수 없습니다. 현재 화면에서 제작을 계속할 수 있습니다.</p>
+      <div id="screen"></div>
+    </main>
+    <footer>
+      <p id="edit-home-status" class="edit-home-status" role="status" hidden></p>
+      <div class="stepnav" id="steps" aria-label="제작 단계"></div>
+      <div class="actions">
+        <button id="back" class="secondary" type="button">이전</button>
+        <button id="next" class="primary" type="button">다음</button>
+      </div>
+    </footer>
+    <audio id="audio" controls hidden></audio>
+  </div>
+  <script src="drafts.js?v=studio-tools"></script>
+  <script src="app.js?v=studio-tools"></script>
+  <script src="media.js?v=studio-tools"></script>
+  <script src="edit.js?v=studio-tools"></script>
+</body>
+</html>

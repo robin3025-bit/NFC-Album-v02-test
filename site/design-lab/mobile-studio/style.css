@@ -106,3 +106,213 @@
   .edit-dashboard > h1 { margin-bottom: 6px; }
   .edit-cover { margin-bottom: 8px; }
 }
+
+/* Creation tools */
+.app > header { padding: 8px clamp(10px, 3.4vw, 18px); }
+.header-actions { min-width: 0; }
+#concept { min-width: 0; }
+#manage {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 5px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.album-icon {
+  position: relative;
+  width: 22px;
+  height: 19px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  box-shadow: -2px 2px 0 -1px var(--surface), -3px 3px 0 -1px currentColor;
+}
+.album-icon::before {
+  position: absolute;
+  inset: 5px 3px 3px;
+  background: currentColor;
+  clip-path: polygon(0 100%, 33% 38%, 50% 67%, 72% 12%, 100% 100%);
+  content: '';
+}
+#album-count {
+  position: absolute;
+  top: -9px;
+  right: -5px;
+  min-width: 15px;
+  padding: 1px 3px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: white;
+  font-size: 9px;
+  line-height: 1.35;
+  text-align: center;
+}
+.app.b #album-count { color: #10161b; }
+.draft-panel {
+  margin: 0 0 18px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.app.b .draft-panel, .app.c .draft-panel { border-radius: 0; }
+.draft-panel h2 { margin: 0; font-size: 1.125rem; }
+.draft-panel p { margin: 6px 0 12px; line-height: 1.5; }
+.draft-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.draft-actions button {
+  flex: 1 1 auto;
+  width: auto;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-weight: 700;
+}
+[data-file-drop] { border-width: 2px; }
+[data-file-drop] small { display: block; font-size: .75rem; font-weight: 400; }
+[data-file-drop]:focus-within, .file-drop.drop-active {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.file-drop.drop-active { background: var(--surface); }
+.media-error { margin-block: 8px; }
+.selection-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-height: 40px;
+}
+.selection-bar .select-all { color: var(--ink); min-height: 36px; }
+.selection-count { font-size: .8125rem; font-weight: 700; }
+.batch-delete {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.photos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 350px) { .photos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.photo { min-width: 0; background: var(--panel); border-radius: 9px; }
+.photo .num { left: 50%; transform: translateX(-50%); }
+.photo-check {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  cursor: pointer;
+}
+.photo-check input { width: 16px; height: 16px; margin: 0; }
+.photo .rep { bottom: 6px; left: 4px; padding-inline: 4px; }
+.photo .handle, .track .handle {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  border: 0;
+  padding: 0;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 6px;
+  font-size: 1.25rem;
+}
+.photo .handle {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  background: #000b;
+  color: #fff;
+}
+.track .handle { background: var(--panel); color: var(--ink); }
+.track .handle:disabled { cursor: default; opacity: .4; }
+[data-media-id].dragging { opacity: .45; }
+[data-media-id].drop-target { outline: 2px solid var(--accent); outline-offset: -2px; }
+.media-loading { display: grid; height: 100%; padding: 8px; place-items: center; text-align: center; }
+.track .icon-btn { flex: none; }
+.track > input { margin-inline: 0; }
+.tools #search { flex: 1 1 120px; }
+
+.design-screen > h1 {
+  font-size: clamp(25px, 6vw, 32px);
+  margin: 0 0 10px;
+}
+.design-screen section { margin: 0 0 14px; }
+.design-screen .label { margin: 0 0 5px; }
+.design-screen #category { padding: 8px 10px; min-height: 42px; }
+.design-screen h2 { font-size: 1rem; margin: 0 0 6px; }
+.design-screen h2 small { margin-inline-start: 4px; color: var(--ink); font-weight: 400; }
+.theme-carousel {
+  display: grid;
+  grid-template-columns: 84% 84%;
+  gap: 8px;
+  overflow: hidden;
+  overflow: clip;
+  touch-action: pan-y;
+}
+.theme-card {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 2.8 / 1;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--panel);
+  color: white;
+  text-align: left;
+}
+.app.b .theme-card, .app.c .theme-card { border-radius: 0; }
+.theme-card:focus-visible { outline-offset: -3px; }
+.theme-card img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.theme-placeholder img { opacity: .35; }
+.theme-card span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 7px 8px;
+  background: #000b;
+  font-size: .75rem;
+  overflow-wrap: anywhere;
+}
+.theme-controls { margin-top: 4px; gap: 5px; }
+.theme-controls button { flex: none; }
+.theme-current { min-width: 0; overflow-wrap: anywhere; }
+.theme-current span { display: block; font-size: .8125rem; }
+.theme-dots { display: flex; flex-wrap: wrap; justify-content: center; }
+.theme-dots button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+}
+.theme-dots button::before {
+  width: 6px;
+  height: 6px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  content: '';
+}
+.theme-dots [aria-current]::before { width: 8px; height: 8px; background: currentColor; }
+.theme-unavailable { color: var(--ink); margin: 2px 0 0; }
+.phone {
+  background-image: linear-gradient(#111a, #111d), var(--preview-theme);
+  background-size: cover;
+  background-position: center;
+  overflow-wrap: anywhere;
+}
+.phone.theme-pending { background-image: linear-gradient(#111d, #111e), var(--preview-theme); }
+#design-preview .phone { margin: 6px auto 0; }
+#design-preview .phone img { height: 92px; }
+.phone .preview-theme-name { font-size: .75rem; color: white; }
