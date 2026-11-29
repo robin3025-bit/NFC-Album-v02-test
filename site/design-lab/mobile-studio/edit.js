@@ -5,8 +5,62 @@ function differences(){if(savedSnapshot===null)return [];let saved=JSON.parse(sa
 function leave(){return !changed()||confirm('저장하지 않은 수정 내용이 있습니다. 이 화면을 나가시겠습니까?')}
 window.addEventListener('beforeunload',e=>{if(changed()){e.preventDefault();e.returnValue=''}});
 function showDashboard(){manager=false;editingView=true;dashboard=true;render();$('#scroll').scrollTop=0}
-function editDashboard(){let diff=differences();let image=state.photos[0]?.src||root+img[state.category];return `<h1>앨범 <em>수정하기.</em></h1><div class="edit-cover"><img src="${esc(image)}" alt="대표 사진"><div><h2>${esc(state.title||'나의 앨범')}</h2><p>사진 ${state.photos.length}장 · 음악 ${state.tracks.length}곡</p><p>${esc(cats[state.category])} · ${state.private?'개인용':'공유용'}</p></div></div><p class="edit-status">${changed()?'저장하지 않은 변경 사항이 있습니다.':savedMessage||'저장된 상태입니다.'}</p><div class="edit-list">${['앨범 정보','사진','음악','디자인'].map((n,i)=>`<button data-edit-section="${i}"><span>${n} ${i===3?'변경':'수정'}</span><small class="${diff.includes(n)?'changed':''}">${diff.includes(n)?'변경됨':'열기'} ›</small></button>`).join('')}<button data-edit-section="4"><span>감상 화면 미리보기</span><small>열기 ›</small></button></div><p class="notice">공개 설정과 감상 주소는 유지됩니다. 테스트 데이터는 이 브라우저에 저장됩니다.</p>`}
-nav=function(){if(!editingView){document.querySelector('footer').classList.remove('edit-footer');$('#steps').classList.remove('hidden');oldNav();return}$('#eyebrow').textContent=dashboard?'EDIT ALBUM':'EDIT / '+['앨범 정보','사진','음악','디자인','미리보기'][step];$('#counter').textContent=changed()?'저장 전':'저장됨';$('#steps').classList.add('hidden');document.querySelector('footer').classList.add('edit-footer');$('#back').disabled=false;$('#back').textContent=dashboard?'목록':'수정 홈';$('#next').textContent='수정 내용 저장'};
+function editDashboard(){
+  const diff=differences();
+  const image=state.photos[0]?.src||root+img[state.category];
+  const sections=[
+    ['앨범 정보 수정','앨범 정보'],
+    ['사진 수정','사진'],
+    ['음악 수정','음악'],
+    ['디자인 변경','디자인'],
+    ['감상 화면 미리보기']
+  ];
+  return `<div class="edit-dashboard">
+    <h1>앨범 <em>수정하기.</em></h1>
+    <div class="edit-cover">
+      <img src="${esc(image)}" alt="대표 사진" width="60" height="60">
+      <div class="edit-summary">
+        <h2>${esc(state.title||'나의 앨범')}</h2>
+        <p>사진 ${state.photos.length}장 · 음악 ${state.tracks.length}곡</p>
+        <p>${esc(cats[state.category])} · ${state.private?'개인용':'공유용'}</p>
+      </div>
+    </div>
+    <nav class="edit-list" aria-label="앨범 수정 메뉴">
+      ${sections.map(([label,section],i)=>`<button type="button" data-edit-section="${i}">
+        <span class="edit-label">${label}</span>
+        ${diff.includes(section)?'<small class="edit-changed">변경됨</small>':''}
+        <span class="edit-arrow" aria-hidden="true">›</span>
+      </button>`).join('')}
+    </nav>
+  </div>`;
+}
+nav=function(){
+  const home=editingView&&dashboard;
+  const status=$('#edit-home-status');
+  $('#scroll').classList.toggle('edit-home',home);
+  status.hidden=!home;
+
+  if(!editingView){
+    document.querySelector('footer').classList.remove('edit-footer');
+    $('#steps').classList.remove('hidden');
+    oldNav();
+    return;
+  }
+
+  const dirty=changed();
+  if(home){
+    const message=dirty?'저장하지 않은 변경 사항이 있습니다.':savedMessage||'저장됨';
+    if(status.textContent!==message)status.textContent=message;
+  }else{
+    $('#eyebrow').textContent='EDIT / '+['앨범 정보','사진','음악','디자인','미리보기'][step];
+    $('#counter').textContent=dirty?'저장 전':'저장됨';
+  }
+  $('#steps').classList.add('hidden');
+  document.querySelector('footer').classList.add('edit-footer');
+  $('#back').disabled=false;
+  $('#back').textContent=home?'목록':'수정 홈';
+  $('#next').textContent='수정 내용 저장';
+};
 render=function(){if(!editingView){oldRender();return}nav();sc.className='screen-in';sc.innerHTML=dashboard?editDashboard():[info,photos,music,design,finish][step]();if(dashboard){sc.querySelectorAll('[data-edit-section]').forEach(b=>b.onclick=()=>{dashboard=false;step=+b.dataset.editSection;render();$('#scroll').scrollTop=0})}else{oldBind();if(step===0){sc.querySelector('h1').innerHTML='앨범 <u>정보 수정</u>';sc.querySelector('.desc').textContent='앨범 제목과 소개를 수정하세요.';sc.querySelector('.hero')?.remove()}if(step===4){sc.querySelector('h1').innerHTML='감상 화면 <u>미리보기</u>';sc.querySelector('.desc').textContent='수정한 앨범의 감상 화면입니다.'}}sc.onanimationend=()=>sc.classList.remove('screen-in')};
 sc.addEventListener('input',()=>{if(editingView){requestAnimationFrame(nav)}},true);sc.addEventListener('change',()=>{if(editingView){requestAnimationFrame(nav)}},true);
 sc.addEventListener('click',e=>{let edit=e.target.closest('[data-edit]');if(!manager||!edit)return;e.stopImmediatePropagation();let album=albums.find(a=>String(a.id)===edit.dataset.edit);if(!album)return;state=structuredClone(album);savedSnapshot=snapshot();savedMessage='';showDashboard()},true);
