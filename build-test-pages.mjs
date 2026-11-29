@@ -12,7 +12,7 @@ const config = await readFile(new URL("config.js", source), "utf8");
 if (!config.includes(placeholder)) throw new Error("The source must contain an empty browser key.");
 
 await mkdir(output, { recursive: true });
-for (const name of ["index.html", "style.css", "app.js", "tab-control.js", "drive.js", "player.js", "themes.json", "backgrounds", "nfc-tabs"]) {
-  await cp(new URL(name, source), new URL(name, output), { recursive: name === "backgrounds" || name === "nfc-tabs" });
+for (const name of ["index.html", "style.css", "app.js", "tab-control.js", "drive.js", "player.js", "themes.json", "backgrounds", "nfc-tabs", "design-lab"]) {
+  await cp(new URL(name, source), new URL(name, output), { recursive: name === "backgrounds" || name === "nfc-tabs" || name === "design-lab" });
 }
 await writeFile(new URL("config.js", output), config.replace(placeholder, `export const browserKey = ${JSON.stringify(key)};`));
