@@ -1,13 +1,14 @@
 let editingView=false;let dashboard=false;let savedSnapshot=null;let savedMessage='';const oldRender=render;const oldBind=bind;const oldNav=nav;const oldNext=$('#next').onclick;const oldBack=$('#back').onclick;
 function snapshot(){return JSON.stringify(state)}
 function changed(){return savedSnapshot!==null&&snapshot()!==savedSnapshot}
-function differences(){if(savedSnapshot===null)return [];let saved=JSON.parse(savedSnapshot);return [['앨범 정보',state.title!==saved.title||state.note!==saved.note],['사진',JSON.stringify(state.photos)!==JSON.stringify(saved.photos)],['음악',JSON.stringify(state.tracks)!==JSON.stringify(saved.tracks)],['디자인',state.category!==saved.category||state.theme!==saved.theme]].filter(x=>x[1]).map(x=>x[0])}
+function differences(){if(savedSnapshot===null)return [];let saved=JSON.parse(savedSnapshot);return [['앨범 정보',state.title!==saved.title||state.note!==saved.note],['사진',JSON.stringify(state.photos)!==JSON.stringify(saved.photos)],['음악',JSON.stringify(state.tracks)!==JSON.stringify(saved.tracks)],['디자인',state.categoryId!==saved.categoryId||state.themeId!==saved.themeId]].filter(x=>x[1]).map(x=>x[0])}
 function leave(){return !changed()||confirm('저장하지 않은 수정 내용이 있습니다. 이 화면을 나가시겠습니까?')}
 window.addEventListener('beforeunload',e=>{if(changed()){e.preventDefault();e.returnValue=''}});
 function showDashboard(){manager=false;editingView=true;dashboard=true;render();$('#scroll').scrollTop=0}
 function editDashboard(){
   const diff=differences();
-  const image=state.photos[0]?.src||root+img[state.category];
+  const image=albumCover(state);
+  const theme=activeTheme(state);
   const sections=[
     ['앨범 정보 수정','앨범 정보'],
     ['사진 수정','사진'],
@@ -18,11 +19,11 @@ function editDashboard(){
   return `<div class="edit-dashboard">
     <h1>앨범 <em>수정하기.</em></h1>
     <div class="edit-cover">
-      <img src="${esc(image)}" alt="대표 사진" width="60" height="60">
+      ${image?`<img src="${esc(image)}" alt="대표 사진" width="60" height="60">`:'<span class="edit-cover-empty" aria-hidden="true"></span>'}
       <div class="edit-summary">
         <h2>${esc(state.title||'나의 앨범')}</h2>
         <p>사진 ${state.photos.length}장 · 음악 ${state.tracks.length}곡</p>
-        <p>${esc(cats[state.category])} · ${state.private?'개인용':'공유용'}</p>
+        <p>${esc(theme?.name||'기본 미리보기')} · ${state.private?'개인용':'공유용'}</p>
       </div>
     </div>
     <nav class="edit-list" aria-label="앨범 수정 메뉴">
@@ -70,7 +71,7 @@ sc.addEventListener('click',event=>{
   const album=albums.find(item=>String(item.id)===edit.dataset.edit);
   if(!album)return;
   keepCreationForEdit();
-  state=structuredClone(album);
+  state=restoreAlbumTheme(structuredClone(album));
   savedSnapshot=snapshot();
   savedMessage='';
   showDashboard();

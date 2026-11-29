@@ -6,12 +6,14 @@ let search = '';
 let sort = 'album';
 let selected = { photo: new Set(), track: new Set() };
 let playing;
+let trackRename;
 const mediaErrors = new WeakMap();
 
 function resetMediaTools() {
   search = '';
   sort = 'album';
   selected = { photo: new Set(), track: new Set() };
+  trackRename = undefined;
   $('#audio').pause();
   playing = undefined;
 }
@@ -20,11 +22,16 @@ function mediaList(kind, album = state) {
   return kind === 'photo' ? album.photos : album.tracks;
 }
 
+function trackTitle(track) {
+  return track.displayTitle?.trim() || track.name?.trim() || track.fileName || '제목 없는 곡';
+}
+
 function visibleMedia(kind) {
   const list = mediaList(kind);
   if (kind === 'photo') return list;
-  const filtered = list.filter(track => track.name.toLowerCase().includes(search.toLowerCase()));
-  if (sort === 'name') filtered.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  const query = search.toLowerCase();
+  const filtered = list.filter(track => trackTitle(track).toLowerCase().includes(query));
+  if (sort === 'name') filtered.sort((a, b) => trackTitle(a).localeCompare(trackTitle(b), 'ko'));
   if (sort === 'added') filtered.sort((a, b) => a.added - b.added);
   return filtered;
 }
@@ -74,16 +81,37 @@ function photos() {
 }
 
 function trackRows(list) {
-  return list.map(track => `<div class="track" data-media-id="${esc(track.id)}">
-    ${dragHandle('track', track.name)}
-    <input type="checkbox" data-check="${esc(track.id)}" ${selected.track.has(track.id) ? 'checked' : ''} aria-label="${esc(track.name)} 선택">
-    <div class="track-name"><strong>${esc(track.name)}</strong><small>${track.src ? '음악 파일' : '불러오는 중'}</small></div>
-    <button type="button" class="icon-btn" data-play="${esc(track.id)}" ${track.src ? '' : 'disabled'} aria-label="${esc(track.name)} 미리듣기">${playing === track.id ? '❚❚' : '▶'}</button>
-    <button type="button" class="icon-btn" data-delete="${esc(track.id)}" aria-label="${esc(track.name)} 삭제">×</button>
-  </div>`).join('');
+  const order = new Map(state.tracks.map((track, index) => [track.id, index + 1]));
+  return list.map(track => {
+    const id = esc(track.id);
+    const title = esc(trackTitle(track));
+    return `<div class="track" data-media-id="${id}">
+      <div class="track-row">
+        ${dragHandle('track', trackTitle(track))}
+        <input type="checkbox" data-check="${id}" ${selected.track.has(track.id) ? 'checked' : ''} aria-label="${title} 선택">
+        <div class="track-name">
+          <strong title="${title}">${title}</strong>
+          <div class="track-meta">
+            <span class="track-number" aria-label="앨범 순번 ${order.get(track.id)}">${order.get(track.id)}번</span>
+            <button type="button" class="track-rename" data-rename="${id}" aria-label="${title} 제목 수정" title="곡 제목 수정">✎</button>
+            ${track.src ? '' : '<small>불러오는 중</small>'}
+          </div>
+        </div>
+        <button type="button" class="icon-btn" data-play="${id}" ${track.src ? '' : 'disabled'} aria-label="${title} ${playing === track.id ? '일시정지' : '미리듣기'}">${playing === track.id ? '❚❚' : '▶'}</button>
+        <button type="button" class="icon-btn" data-delete="${id}" aria-label="${title} 삭제">×</button>
+      </div>
+      ${trackRename?.id === track.id ? `<form class="track-title-form">
+        <label for="track-title">곡 제목</label>
+        <input id="track-title" type="text" maxlength="120" required value="${esc(trackRename.value)}">
+        <button type="submit">저장</button>
+        <button type="button" data-cancel-rename>취소</button>
+      </form>` : ''}
+    </div>`;
+  }).join('');
 }
 
 function music() {
+  const current = state.tracks.find(track => track.id === playing);
   return `<h1>당신의 이야기에<br><em>음악을 더해요.</em></h1>
     <p class="desc">음악이 없어도 괜찮아요. 나중에 추가할 수 있습니다.</p>
     ${uploadControl('track')}
@@ -97,6 +125,7 @@ function music() {
     </div>
     ${selectionBar('track')}
     <p class="hint" id="reorder-hint"></p>
+    <p id="current-track" class="current-track" ${current || playing === 'default' ? '' : 'hidden'}>재생 중 · ${esc(current ? trackTitle(current) : '기본 음악')}</p>
     <div data-media-list>${trackRows(visibleMedia('track'))}</div>
     <button class="upload" id="defaultMusic" type="button">기본 음악 미리듣기</button>
     <p class="notice">기본 음악은 테스트 콘텐츠입니다.</p>`;
@@ -130,13 +159,17 @@ function addFiles(files, kind) {
     const fp = [file.name, file.size, file.lastModified].join('|');
     if (list.some(item => item.fp === fp)) continue;
     const item = { id: crypto.randomUUID(), fp, name: file.name.replace(/\.[^.]+$/, ''), added: ++added, src: '', user: true };
+    if (kind === 'track') item.fileName = file.name;
     list.push(item);
     const reader = new FileReader();
     const failed = () => {
       const index = list.indexOf(item);
       if (index < 0) return;
       list.splice(index, 1);
-      if (state === owner) selected[kind].delete(item.id);
+      if (state === owner) {
+        selected[kind].delete(item.id);
+        if (trackRename?.id === item.id) trackRename = undefined;
+      }
       mediaErrors.set(owner, `${rule.label} 파일을 읽을 수 없습니다.`);
       mediaUpdated(owner, kind);
     };
@@ -205,6 +238,7 @@ function deleteMedia(kind, ids) {
     if (!ids.has(item.id)) continue;
     list.splice(index, 1);
     selected[kind].delete(item.id);
+    if (trackRename?.id === item.id) trackRename = undefined;
     if (playing === item.id) {
       $('#audio').pause();
       playing = undefined;
@@ -305,12 +339,27 @@ function bindMedia(kind) {
   list.onclick = event => {
     const remove = event.target.closest('[data-delete]');
     const playButton = event.target.closest('[data-play]');
+    const renameButton = event.target.closest('[data-rename]');
     if (remove) deleteMedia(kind, new Set([remove.dataset.delete]));
     if (playButton) {
       const track = state.tracks.find(item => item.id === playButton.dataset.play);
       play(track.id, track.src);
     }
+    if (renameButton) {
+      const track = state.tracks.find(item => item.id === renameButton.dataset.rename);
+      trackRename = { id: track.id, value: trackTitle(track) };
+      refresh();
+      $('#track-title').focus();
+      $('#track-title').select();
+    }
+    if (event.target.closest('[data-cancel-rename]')) closeRename();
   };
+  function closeRename() {
+    const id = trackRename.id;
+    trackRename = undefined;
+    refresh();
+    list.querySelector(`[data-rename="${CSS.escape(id)}"]`)?.focus();
+  }
   $('#all').onchange = event => {
     for (const item of visibleMedia(kind)) {
       if (event.target.checked) selected[kind].add(item.id);
@@ -321,7 +370,7 @@ function bindMedia(kind) {
   $('.batch-delete').onclick = () => deleteMedia(kind, new Set(selected[kind]));
   if (kind === 'photo') {
     $('#defaultPhoto').onclick = () => {
-      state.photos.push({ src: root + 'nature.webp', id: crypto.randomUUID(), user: false });
+      state.photos.push({ src: '../../backgrounds/nature.webp', id: crypto.randomUUID(), user: false });
       mediaUpdated(state, kind);
     };
     updateSelection(kind);
@@ -330,6 +379,33 @@ function bindMedia(kind) {
   $('#search').oninput = event => { search = event.target.value; refresh(); };
   $('#sort').onchange = event => { sort = event.target.value; refresh(); };
   $('#defaultMusic').onclick = () => play('default', '../assets/track0.wav');
+  list.oninput = event => {
+    if (event.target.id !== 'track-title') return;
+    trackRename.value = event.target.value;
+    event.target.setCustomValidity('');
+  };
+  list.onsubmit = event => {
+    if (!event.target.matches('.track-title-form')) return;
+    event.preventDefault();
+    const field = event.target.querySelector('#track-title');
+    const title = field.value.trim();
+    if (!title) {
+      field.setCustomValidity('곡 제목을 입력해 주세요.');
+      field.reportValidity();
+      return;
+    }
+    const track = state.tracks.find(item => item.id === trackRename.id);
+    const id = track.id;
+    if (title !== trackTitle(track)) track.displayTitle = title;
+    trackRename = undefined;
+    mediaUpdated(state, kind);
+    sc.querySelector(`[data-rename="${CSS.escape(id)}"]`)?.focus();
+  };
+  list.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !event.target.closest('.track-title-form')) return;
+    event.preventDefault();
+    closeRename();
+  });
   refresh();
 }
 

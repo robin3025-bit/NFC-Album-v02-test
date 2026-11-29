@@ -1,15 +1,11 @@
 const $ = selector => document.querySelector(selector);
 const names = ['정보', '사진', '음악', '디자인', '완성'];
-const cats = ['레트로·아날로그', '감성·서정', '자연·힐링', '미래·SF', '사랑·로맨틱', '모던·미니멀', '클래식·명품', '예술·판타지', '여행·추억', '계절·이벤트'];
-const img = ['retro.webp', 'sentimental.webp', 'nature.webp', 'future.webp', 'romance.webp', 'minimal.webp', 'classic.svg', 'art.svg', 'travel.svg', 'season.svg'];
-const root = '../../backgrounds/';
-const themeCount = 10;
 const albumsKey = 'mobile-studio-experiment';
 const sc = $('#screen');
 const screenStart = ['CREATE YOUR STORY', 'MEMORIES IN PICTURES', 'THE SOUND OF YOUR STORY', 'MAKE IT YOURS', 'READY TO SHARE'];
 
 function emptyAlbum() {
-  return { title: '', note: '', photos: [], tracks: [], category: 2, theme: 0, private: false, id: null, playerType: 'standard' };
+  return { title: '', note: '', photos: [], tracks: [], ...initialAlbumTheme(), private: false, id: null };
 }
 
 let albums = JSON.parse(localStorage.getItem(albumsKey) || '[]');
@@ -133,7 +129,7 @@ $('#resume-draft').onclick = () => {
   offeredDraft = undefined;
   draftId = saved.id;
   draftTouched = true;
-  state = saved.state;
+  state = restoreAlbumTheme(saved.state);
   visited = new Set(saved.visited || [0]);
   resetMediaTools();
   go(saved.step, false);
@@ -195,53 +191,82 @@ function info() {
     <input id="note" type="text" maxlength="150" value="${esc(state.note)}" placeholder="이 앨범을 소개해 주세요">`;
 }
 
-function albumPreview() {
-  const themeImage = root + img[state.category];
-  const themeName = state.theme === 0 ? cats[state.category] : `시안 ${state.theme + 1} · 준비 중`;
-  return `<div class="phone ${state.theme ? 'theme-pending' : ''}" style="--preview-theme: url('${themeImage}')">
-    <img src="${esc(state.photos.find(photo => photo.src)?.src || themeImage)}" alt="대표 사진">
-    <h3>${esc(state.title || '나의 음악 앨범')}</h3>
-    <p>${esc(state.tracks[0]?.name || '음악 없음')}</p>
-    <div class="mini-controls" aria-hidden="true">‹ &nbsp; ▶ &nbsp; ›</div>
-    <p class="preview-order">${state.tracks.map(track => esc(track.name)).join(' · ') || '당신의 이야기가 시작됩니다'}</p>
-    <p class="preview-theme-name">${esc(themeName)}</p>
+function albumPreview(album = state) {
+  const design = activeTheme(album);
+  const appearance = previewAppearance(design);
+  const cover = albumCover(album);
+  return `<div class="phone" style="${esc(appearance.style)}" data-theme="${esc(design?.id || '')}"
+    data-font="${esc(appearance.font)}" data-player="${esc(appearance.player)}" data-frame="${esc(appearance.frame)}"
+    data-buttons="${esc(appearance.buttons)}" data-layout="${esc(appearance.layout)}">
+    ${cover ? `<img src="${esc(cover)}" alt="대표 사진">` : ''}
+    <div class="preview-content">
+      <h3>${esc(album.title || '나의 음악 앨범')}</h3>
+      <p class="preview-track">${esc(album.tracks[0] ? trackTitle(album.tracks[0]) : '음악 없음')}</p>
+      <div class="mini-controls" aria-hidden="true"><span>‹</span><span>▶</span><span>›</span></div>
+      <p class="preview-order">${album.tracks.map(track => esc(trackTitle(track))).join(' · ') || '당신의 이야기가 시작됩니다'}</p>
+      <p class="preview-theme-name">${esc(design?.name || '기본 미리보기')}</p>
+    </div>
   </div>`;
 }
 
+function themeGroup() {
+  return themeCategories.find(group => group.id === state.categoryId);
+}
+
+function themeCard(design, next = false) {
+  const artwork = themeArtwork(design);
+  const contents = `${artwork ? `<img src="${esc(artwork)}" alt="" draggable="false">` : ''}
+    <span>${esc(design.name)}</span>`;
+  const style = `style="--card-base:${esc(design.baseColor || '#173e31')}"`;
+  return next
+    ? `<button type="button" class="theme-card" data-theme-next aria-label="다음 시안 · ${esc(design.name)}" ${style}>${contents}</button>`
+    : `<div class="theme-card" ${style}>${contents}</div>`;
+}
+
 function themePicker() {
-  const current = state.theme;
-  const next = (current + 1) % themeCount;
-  const card = (index, peek = false) => `<${peek ? 'button type="button" data-theme-next aria-label="다음 시안 보기"' : 'div'} class="theme-card ${index ? 'theme-placeholder' : ''}">
-    <img src="${root + img[state.category]}" alt="" draggable="false">
-    <span>${index ? `시안 ${index + 1} · 준비 중` : esc(cats[state.category])}</span>
-  </${peek ? 'button' : 'div'}>`;
-  return `<div class="theme-carousel" id="swipe">${card(current)}${card(next, true)}</div>
-    <div class="theme-controls">
+  const group = themeGroup();
+  const designs = group?.designs || [];
+  const current = designs.findIndex(design => design.id === state.themeId);
+  if (current < 0) {
+    const message = state.themeId ? '저장된 디자인이 현재 카탈로그에 없습니다.' : '선택할 수 있는 디자인이 없습니다.';
+    return `<p class="hint theme-unavailable">${message}
+      ${designs.length ? ' 아래에서 사용할 디자인을 선택할 수 있습니다.' : themeCategories.length ? ' 새 디자인을 적용하려면 테마 카테고리를 선택하세요.' : ''}
+    </p>
+    ${designs.length ? `<div class="theme-available">${designs.map(design => `<button type="button" data-theme-id="${esc(design.id)}">${esc(design.name)}</button>`).join('')}</div>` : ''}`;
+  }
+  const design = designs[current];
+  const multiple = designs.length > 1;
+  const next = designs[(current + 1) % designs.length];
+  const status = `<div class="theme-current"><strong>${current + 1} / ${designs.length}</strong>
+    <span>${esc(design.name)} · 적용 중</span></div>`;
+  return `<div class="theme-carousel ${multiple ? 'has-next' : ''}" id="swipe">${themeCard(design)}${multiple ? themeCard(next, true) : ''}</div>
+    ${multiple ? `<div class="theme-controls">
       <button type="button" id="prevTheme" aria-label="이전 시안">‹</button>
-      <div class="theme-current" aria-live="polite"><strong>${current + 1} / ${themeCount}</strong>
-        <span>${current === 0 ? `${esc(cats[state.category])} · 적용 중` : `시안 ${current + 1} · 준비 중`}</span>
-      </div>
+      ${status}
       <button type="button" id="nextTheme" aria-label="다음 시안">›</button>
     </div>
-    <div class="theme-dots" aria-label="시안 바로 이동">${Array.from({ length: themeCount }, (_, index) => `
-      <button type="button" data-theme-index="${index}" aria-label="시안 ${index + 1}" ${index === current ? 'aria-current="true"' : ''}></button>`).join('')}
-    </div>
-    ${current ? `<p class="hint theme-unavailable">적용된 디자인은 <strong>${esc(cats[state.category])}</strong>입니다. 준비 중인 시안은 저장할 수 없습니다.</p>` : ''}`;
+    <div class="theme-dots" aria-label="시안 바로 이동">${designs.map((entry, index) => `
+      <button type="button" data-theme-id="${esc(entry.id)}" aria-label="시안 ${index + 1} · ${esc(entry.name)}" ${index === current ? 'aria-current="true"' : ''}></button>`).join('')}
+    </div>` : status}`;
 }
 
 function design() {
+  const group = themeGroup();
   return `<div class="design-screen">
     <h1>앨범 <em>디자인</em></h1>
-    <section aria-labelledby="category-label">
-      <label class="label" id="category-label" for="category">테마 카테고리</label>
-      <select class="field" id="category">${cats.map((category, index) => `<option value="${index}" ${state.category === index ? 'selected' : ''}>${esc(category)}</option>`).join('')}</select>
+    <section class="theme-category" aria-labelledby="category-label">
+      <label class="label" id="category-label" for="category">① 테마 카테고리 선택</label>
+      <select class="field" id="category" ${themeCategories.length ? '' : 'disabled'}>
+        ${group ? '' : '<option value="" selected disabled>카테고리를 선택하세요</option>'}
+        ${themeCategories.map(category => `<option value="${esc(category.id)}" ${category === group ? 'selected' : ''}>${esc(category.name)}</option>`).join('')}
+      </select>
     </section>
     <section aria-labelledby="theme-heading">
-      <h2 id="theme-heading">세부 디자인 <small>${themeCount}개</small></h2>
+      <h2 id="theme-heading">② 세부 디자인 선택 <small id="theme-count">${group?.designs.length || 0}개</small></h2>
       <div id="theme-picker">${themePicker()}</div>
     </section>
     <section aria-labelledby="preview-heading">
-      <h2 id="preview-heading">감상 화면 미리보기</h2>
+      <h2 id="preview-heading">③ 내 앨범 미리보기</h2>
       <div id="design-preview">${albumPreview()}</div>
     </section>
   </div>`;
@@ -249,30 +274,40 @@ function design() {
 
 function bindDesign() {
   const picker = $('#theme-picker');
-  const update = (index, focusSelector) => {
-    state.theme = (index + themeCount) % themeCount;
+  const selectDesign = (id, focusSelector) => {
+    const design = themesById.get(id);
+    if (!design) return;
+    state.themeId = design.id;
+    state.categoryId = design.categoryId;
+    $('#theme-count').textContent = themeGroup().designs.length + '개';
     picker.innerHTML = themePicker();
     $('#design-preview').innerHTML = albumPreview();
     if (focusSelector) picker.querySelector(focusSelector)?.focus({ preventScroll: true });
     queueDraft();
   };
+  const move = (offset, focusSelector) => {
+    const designs = themeGroup()?.designs;
+    if (!designs || designs.length < 2) return;
+    const index = designs.findIndex(design => design.id === state.themeId);
+    selectDesign(designs[(index + offset + designs.length) % designs.length].id, focusSelector);
+  };
   $('#category').onchange = event => {
-    state.category = +event.target.value;
-    state.playerType = ['lp', 'standard', 'frame', 'hologram'][state.category] || 'standard';
-    update(0);
+    const group = themeCategories.find(category => category.id === event.target.value);
+    if (group) selectDesign(group.designs[0].id);
   };
   picker.onclick = event => {
     const button = event.target.closest('button');
     if (!button) return;
-    if (button.matches('[data-theme-index]')) {
-      update(+button.dataset.themeIndex, `[data-theme-index="${button.dataset.themeIndex}"]`);
+    if (button.dataset.themeId) {
+      const id = button.dataset.themeId;
+      selectDesign(id, `[data-theme-id="${CSS.escape(id)}"]`);
     } else {
-      update(state.theme + (button.id === 'prevTheme' ? -1 : 1), button.id ? '#' + button.id : '[data-theme-next]');
+      move(button.id === 'prevTheme' ? -1 : 1, button.id ? '#' + button.id : '[data-theme-next]');
     }
   };
   let start;
   picker.addEventListener('touchstart', event => {
-    if (!event.target.closest('#swipe')) return;
+    if (!event.target.closest('.theme-carousel.has-next')) return;
     const touch = event.touches[0];
     start = { x: touch.clientX, y: touch.clientY };
   }, { passive: true });
@@ -285,7 +320,7 @@ function bindDesign() {
     start = undefined;
     if (Math.abs(x) < 35 || Math.abs(x) <= Math.abs(y)) return;
     event.preventDefault();
-    update(state.theme + (x < 0 ? 1 : -1));
+    move(x < 0 ? 1 : -1);
   }, { passive: false });
 }
 
@@ -340,7 +375,6 @@ function albumValidation() {
   if (!state.title.trim()) return '앨범 제목을 입력해 주세요.';
   if (pendingMedia()) return '파일을 읽고 있습니다. 잠시 후 다시 저장해 주세요.';
   if (!state.photos.some(photo => photo.user) && !state.tracks.some(track => track.user)) return '사진 또는 음악을 하나 이상 추가해 주세요.';
-  if (state.theme !== 0) return '완성된 테마를 선택해 주세요.';
   return '';
 }
 
