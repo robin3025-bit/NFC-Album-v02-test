@@ -43,7 +43,8 @@ function canReorder(kind) {
 function uploadControl(kind) {
   const { input, accept, label } = mediaRules[kind];
   return `<label class="upload file-drop" data-file-drop>
-    <strong aria-hidden="true">＋</strong> <span>${label} 추가<small>파일 선택 또는 여기에 놓기</small></span>
+    ${isPremium() ? `<span class="upload-icon">${studioIcon(kind === 'photo' ? 'photo' : 'music')}</span>` : '<strong aria-hidden="true">＋</strong>'}
+    <span>${label} 추가<small>파일 선택 또는 여기에 놓기</small></span>
     <input id="${input}" type="file" accept="${accept}" multiple>
   </label>
   <p class="error media-error" role="status" ${mediaErrors.has(state) ? '' : 'hidden'}>${esc(mediaErrors.get(state) || '')}</p>`;
@@ -63,7 +64,7 @@ function dragHandle(kind, label) {
 }
 
 function photos() {
-  return `<h1>기억하고 싶은<br><em>장면들.</em></h1>
+  return `<h1>${isPremium() ? '사진 담기' : '기억하고 싶은<br><em>장면들.</em>'}</h1>
     <p class="desc">첫 번째 사진이 대표 사진이 됩니다. 사진 없이도 계속할 수 있어요.</p>
     ${uploadControl('photo')}
     ${selectionBar('photo')}
@@ -93,12 +94,12 @@ function trackRows(list) {
           <strong title="${title}">${title}</strong>
           <div class="track-meta">
             <span class="track-number" aria-label="앨범 순번 ${order.get(track.id)}">${order.get(track.id)}번</span>
-            <button type="button" class="track-rename" data-rename="${id}" aria-label="${title} 제목 수정" title="곡 제목 수정">✎</button>
+            <button type="button" class="track-rename" data-rename="${id}" aria-label="${title} 제목 수정" title="곡 제목 수정">${isPremium() ? studioIcon('edit') : '✎'}</button>
             ${track.src ? '' : '<small>불러오는 중</small>'}
           </div>
         </div>
-        <button type="button" class="icon-btn" data-play="${id}" ${track.src ? '' : 'disabled'} aria-label="${title} ${playing === track.id ? '일시정지' : '미리듣기'}">${playing === track.id ? '❚❚' : '▶'}</button>
-        <button type="button" class="icon-btn" data-delete="${id}" aria-label="${title} 삭제">×</button>
+        <button type="button" class="icon-btn" data-play="${id}" ${track.src ? '' : 'disabled'} aria-label="${title} ${playing === track.id ? '일시정지' : '미리듣기'}">${isPremium() ? studioIcon(playing === track.id ? 'pause' : 'play') : (playing === track.id ? '❚❚' : '▶')}</button>
+        <button type="button" class="icon-btn" data-delete="${id}" aria-label="${title} 삭제">${isPremium() ? studioIcon('close') : '×'}</button>
       </div>
       ${trackRename?.id === track.id ? `<form class="track-title-form">
         <label for="track-title">곡 제목</label>
@@ -112,7 +113,7 @@ function trackRows(list) {
 
 function music() {
   const current = state.tracks.find(track => track.id === playing);
-  return `<h1>당신의 이야기에<br><em>음악을 더해요.</em></h1>
+  return `<h1>${isPremium() ? '음악 담기' : '당신의 이야기에<br><em>음악을 더해요.</em>'}</h1>
     <p class="desc">음악이 없어도 괜찮아요. 나중에 추가할 수 있습니다.</p>
     ${uploadControl('track')}
     <div class="tools">

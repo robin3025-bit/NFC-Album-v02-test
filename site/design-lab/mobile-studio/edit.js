@@ -2,7 +2,6 @@ let editingView=false;let dashboard=false;let savedSnapshot=null;let savedMessag
 function snapshot(){return JSON.stringify(state)}
 function changed(){return savedSnapshot!==null&&snapshot()!==savedSnapshot}
 function differences(){if(savedSnapshot===null)return [];let saved=JSON.parse(savedSnapshot);return [['앨범 정보',state.title!==saved.title||state.note!==saved.note],['사진',JSON.stringify(state.photos)!==JSON.stringify(saved.photos)],['음악',JSON.stringify(state.tracks)!==JSON.stringify(saved.tracks)],['디자인',state.categoryId!==saved.categoryId||state.themeId!==saved.themeId]].filter(x=>x[1]).map(x=>x[0])}
-function leave(){return !changed()||confirm('저장하지 않은 수정 내용이 있습니다. 이 화면을 나가시겠습니까?')}
 window.addEventListener('beforeunload',e=>{if(changed()){e.preventDefault();e.returnValue=''}});
 function showDashboard(){manager=false;editingView=true;dashboard=true;render();$('#scroll').scrollTop=0}
 function editDashboard(){
@@ -17,7 +16,7 @@ function editDashboard(){
     ['감상 화면 미리보기']
   ];
   return `<div class="edit-dashboard">
-    <h1>앨범 <em>수정하기.</em></h1>
+    <h1>${isPremium()?'앨범 수정':'앨범 <em>수정하기.</em>'}</h1>
     <div class="edit-cover">
       ${image?`<img src="${esc(image)}" alt="대표 사진" width="60" height="60">`:'<span class="edit-cover-empty" aria-hidden="true"></span>'}
       <div class="edit-summary">
@@ -28,6 +27,7 @@ function editDashboard(){
     </div>
     <nav class="edit-list" aria-label="앨범 수정 메뉴">
       ${sections.map(([label,section],i)=>`<button type="button" data-edit-section="${i}">
+        ${isPremium()?`<span class="edit-menu-icon">${studioIcon(['edit','photo','music','album','play'][i])}</span>`:''}
         <span class="edit-label">${label}</span>
         ${diff.includes(section)?'<small class="edit-changed">변경됨</small>':''}
         <span class="edit-arrow" aria-hidden="true">›</span>
@@ -49,6 +49,9 @@ nav=function(){
   }
 
   updateDraftControls();
+  $('footer').classList.remove('studio-library-footer');
+  $('#manage').removeAttribute('aria-current');
+  sc.dataset.view=home?'edit-home':names[step];
   const dirty=changed();
   if(home){
     const message=dirty?'저장하지 않은 변경 사항이 있습니다.':savedMessage||'저장됨';
@@ -78,7 +81,20 @@ sc.addEventListener('click',event=>{
 });
 
 function openAlbumList(){
-  if(editingView&&!leave())return;
+  if(editingView&&changed()){
+    showStudioMessage({
+      title:'수정을 종료할까요?',
+      message:'저장하지 않은 수정 내용이 있습니다. 이 화면을 나가시겠습니까?',
+      detail:'지금 나가면 저장하지 않은 수정 내용은 사라집니다.',
+      action:'저장하지 않고 나가기',
+      cancel:'계속 수정'
+    },enterAlbumList);
+    return;
+  }
+  enterAlbumList();
+}
+
+function enterAlbumList(){
   flushDraft();
   returnToCreation();
   editingView=false;
@@ -98,15 +114,15 @@ $('#back').onclick=()=>{
 $('#next').onclick=()=>{
   if(!editingView){oldNext();return}
   const validation=albumValidation();
-  if(validation){alert(validation);return}
+  if(validation){showStudioMessage({title:'앨범을 확인해 주세요',message:validation,action:'확인'});return}
   const current=albums.find(album=>album.id===state.id);
-  if(!current){alert('원본 앨범을 찾을 수 없습니다.');return}
+  if(!current){showStudioMessage({title:'앨범을 열 수 없습니다',message:'원본 앨범을 찾을 수 없습니다.',action:'확인'});return}
   const updated={...current,...structuredClone(state),id:current.id,private:current.private};
   const next=albums.map(album=>album.id===current.id?updated:album);
   try{
     localStorage.setItem(albumsKey,JSON.stringify(next));
   }catch{
-    alert('저장 공간이 부족합니다. 파일 크기를 줄여 주세요.');
+    showStudioMessage({title:'앨범을 저장할 수 없습니다',message:'저장 공간이 부족합니다. 파일 크기를 줄여 주세요.',action:'확인'});
     return;
   }
   albums=next;

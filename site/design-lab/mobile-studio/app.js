@@ -30,11 +30,21 @@ $('#concept').value = ['a', 'b', 'c'].includes(concept) ? concept : 'a';
 function applyConcept() {
   const design = $('#concept').value;
   $('.app').className = 'app ' + design;
+  const mark = $('.studio-brand-mark');
+  mark.hidden = design !== 'a';
+  $('.legacy-mark').hidden = design === 'a';
+  if (!mark.firstChild) {
+    mark.innerHTML = studioIcon('record');
+    $('.album-icon').insertAdjacentHTML('afterbegin', studioIcon('album'));
+  }
   const url = new URL(location);
   url.searchParams.set('design', design);
   history.replaceState(null, '', url);
 }
-$('#concept').onchange = applyConcept;
+$('#concept').onchange = () => {
+  applyConcept();
+  render();
+};
 applyConcept();
 
 function creationContext() {
@@ -111,7 +121,20 @@ function forgetDraft(id) {
 }
 
 function startFresh() {
-  if ((offeredDraft || draftTouched) && !confirm('임시저장한 앨범을 삭제하고 새로 만들까요?')) return;
+  if (offeredDraft || draftTouched) {
+    showStudioMessage({
+      title: '새 앨범을 만들까요?',
+      message: '임시저장한 앨범을 삭제하고 새로 만들까요?',
+      detail: '새로 만들면 이 브라우저에 임시저장한 앨범이 삭제됩니다.',
+      action: '새로 만들기',
+      cancel: '취소'
+    }, resetCreation);
+    return;
+  }
+  resetCreation();
+}
+
+function resetCreation() {
   clearTimeout(draftTimer);
   if (offeredDraft || draftTouched) forgetDraft(offeredDraft?.id || draftId);
   offeredDraft = undefined;
@@ -164,12 +187,18 @@ function go(target, remember = true) {
 function nav() {
   updateAlbumMenu();
   updateDraftControls();
-  $('#counter').textContent = manager ? 'LIBRARY' : `${String(step + 1).padStart(2, '0')} / 05`;
-  $('#eyebrow').textContent = manager ? 'YOUR COLLECTION' : screenStart[step];
-  $('#steps').innerHTML = names.map((name, index) => `<button type="button" data-step="${index}" class="${!manager && index === step ? 'current' : ''} ${visited.has(index) && index !== step ? 'done' : ''}" aria-label="${name} 단계">${name}</button>`).join('');
+  $('footer').classList.toggle('studio-library-footer', isPremium() && manager);
+  if (manager) $('#manage').setAttribute('aria-current', 'page');
+  else $('#manage').removeAttribute('aria-current');
+  $('#counter').textContent = manager ? (isPremium() ? '' : 'LIBRARY') : `${String(step + 1).padStart(2, '0')} / 05`;
+  $('#eyebrow').textContent = isPremium() ? (manager ? '보관함' : '앨범 제작') : (manager ? 'YOUR COLLECTION' : screenStart[step]);
+  sc.dataset.view = manager ? 'library' : names[step];
+  $('#steps').innerHTML = names.map((name, index) => `<button type="button" data-step="${index}" data-number="${index + 1}" class="${!manager && index === step ? 'current' : ''} ${visited.has(index) && index !== step ? 'done' : ''}" aria-label="${name} 단계" ${!manager && index === step ? 'aria-current="step"' : ''}>${name}</button>`).join('');
   $('#steps').querySelectorAll('button').forEach(button => button.onclick = () => go(+button.dataset.step));
   $('#back').disabled = step === 0 && !manager;
-  $('#next').textContent = step === 4 ? (state.id ? '수정 내용 저장' : '앨범 만들기') : '다음';
+  $('#next').textContent = isPremium() && manager ? '제작으로 돌아가기'
+    : step === 4 ? (state.id ? '수정 내용 저장' : '앨범 만들기')
+    : isPremium() ? `다음 · ${names[step + 1]}` : '다음';
   $('#back').textContent = manager ? '제작으로' : '이전';
 }
 
@@ -182,13 +211,26 @@ function render() {
 }
 
 function info() {
-  return `<h1>당신의 순간을<br><em>하나의 앨범으로.</em></h1>
-    <p class="desc">사진과 음악을 담아, 오래 간직하고 싶은 이야기를 만들어 보세요.</p>
-    <div class="hero" aria-hidden="true"></div>
+  const fields = `
     <label class="label" for="title">앨범 제목</label>
     <input id="title" type="text" maxlength="120" value="${esc(state.title)}" placeholder="앨범에 이름을 붙여주세요">
     <label class="label" for="note">짧은 소개 <span class="hint">선택</span></label>
     <input id="note" type="text" maxlength="150" value="${esc(state.note)}" placeholder="이 앨범을 소개해 주세요">`;
+  if (!isPremium()) return `<h1>당신의 순간을<br><em>하나의 앨범으로.</em></h1>
+    <p class="desc">사진과 음악을 담아, 오래 간직하고 싶은 이야기를 만들어 보세요.</p>
+    <div class="hero" aria-hidden="true"></div>${fields}`;
+  if (editingView) return `<h1>앨범 정보 수정</h1><p class="desc">앨범 제목과 소개를 수정하세요.</p>
+    <div class="studio-fields">${fields}</div>`;
+  return `<div class="studio-welcome">
+    <div class="welcome-copy">
+      <h1>당신의 순간을<br><em>하나의 앨범으로.</em></h1>
+      <p class="desc">좋아하는 사진과 음악을 한곳에 담아, 다시 꺼내 듣고 싶은 앨범을 만들어 보세요.</p>
+    </div>
+    <div class="welcome-art" aria-hidden="true"></div>
+  </div>
+  <section class="studio-fields" aria-labelledby="studio-fields-heading">
+    <h2 id="studio-fields-heading">앨범 정보</h2>${fields}
+  </section>`;
 }
 
 function albumPreview(album = state) {
@@ -325,10 +367,20 @@ function bindDesign() {
 }
 
 function finish() {
+  if (isPremium()) return `<h1>앨범 완성</h1>
+    <p class="desc">감상 화면과 공개 설정을 확인한 뒤 앨범을 저장하세요.</p>
+    <div class="studio-finish">
+      <section class="studio-preview-card" aria-label="앨범 감상 미리보기">${albumPreview()}</section>
+      <div class="studio-finish-details">${finishDetails()}</div>
+    </div>`;
   return `<h1>당신의 앨범이<br><em>완성되어 가요.</em></h1>
     <p class="desc">마지막으로 감상 화면과 공개 설정을 확인해 주세요.</p>
-    ${albumPreview()}
-    <div class="share">
+    ${albumPreview()}${finishDetails()}`;
+}
+
+function finishDetails() {
+  return `<div class="share">
+      ${isPremium() ? '<h2>공개 설정</h2>' : ''}
       <label><input type="checkbox" id="private" ${state.private ? 'checked' : ''} ${state.id ? 'disabled' : ''}> 나만 감상하는 개인용 앨범으로 만들기</label>
       <p>${state.id ? '기존 공개 설정을 유지합니다.' : state.private ? '개인용 테스트 앨범으로 저장합니다.' : '기본은 공유용·읽기 전용입니다. 링크 또는 NFC를 가진 사람이 감상할 수 있습니다.'}</p>
     </div>
@@ -337,6 +389,21 @@ function finish() {
 }
 
 function managerView() {
+  if (isPremium()) {
+    return `<div class="studio-library">
+      <div class="library-heading"><div><h1>내 앨범</h1><p class="desc">이 브라우저에 저장된 앨범 ${albums.length}개</p></div>
+        <button id="new" class="primary library-new" type="button">${studioIcon('plus')} 새 앨범 만들기</button>
+      </div>
+      ${albums.length ? `<div class="library-grid">${albums.map(album => {
+        const cover = albumCover(restoreAlbumTheme(album));
+        return `<div class="manager-item">
+          <span class="library-cover">${cover ? `<img src="${esc(cover)}" alt="">` : studioIcon('record')}</span>
+          <div><strong>${esc(album.title)}</strong><div class="hint">사진 ${album.photos.length}장 · 음악 ${album.tracks.length}곡 · ${album.private ? '개인용' : '공유용'}</div></div>
+          <button type="button" data-edit="${esc(album.id)}">수정${studioIcon('arrow')}</button>
+        </div>`;
+      }).join('')}</div>` : `<div class="library-empty">${studioIcon('album')}<p>저장된 앨범이 없습니다.</p></div>`}
+    </div>`;
+  }
   return `<h1>내 앨범 <em>모음.</em></h1><p class="desc">이 브라우저에 저장한 테스트 앨범입니다.</p>
     ${albums.length ? albums.map(album => `<div class="manager-item">
       <div><strong>${esc(album.title)}</strong><div class="hint">사진 ${album.photos.length}장 · 음악 ${album.tracks.length}곡 · ${album.private ? '개인용' : '공유용'}</div></div>
@@ -385,11 +452,27 @@ $('#next').onclick = () => {
   const error = $('#error');
   const validation = albumValidation();
   error.style.color = '';
+  delete error.dataset.success;
   if (validation) {
     error.textContent = validation;
+    if (isPremium()) error.scrollIntoView({ block: 'nearest' });
     return;
   }
-  if (!state.id && !state.private && !confirm('링크 또는 NFC를 가진 사람이 읽기 전용으로 감상할 수 있습니다. 공유용 앨범을 만들까요?')) return;
+  if (!state.id && !state.private) {
+    showStudioMessage({
+      title: '공유용 앨범을 만들까요?',
+      message: '링크 또는 NFC를 가진 사람이 읽기 전용으로 감상할 수 있습니다. 공유용 앨범을 만들까요?',
+      detail: '링크 또는 NFC를 가진 사람은 앨범을 읽기 전용으로 감상할 수 있습니다.',
+      action: '공유용으로 저장',
+      cancel: '취소'
+    }, saveCreation);
+    return;
+  }
+  saveCreation();
+};
+
+function saveCreation() {
+  const error = $('#error');
   const next = structuredClone(state);
   next.id = state.id || Date.now();
   const list = [next, ...albums.filter(album => album.id !== next.id)];
@@ -397,6 +480,7 @@ $('#next').onclick = () => {
     localStorage.setItem(albumsKey, JSON.stringify(list));
   } catch {
     error.textContent = '저장 공간이 부족합니다. 파일 크기를 줄여 주세요.';
+    if (isPremium()) error.scrollIntoView({ block: 'nearest' });
     return;
   }
   albums = list;
@@ -404,7 +488,9 @@ $('#next').onclick = () => {
   clearTimeout(draftTimer);
   if (draftTouched) forgetDraft(draftId);
   draftTouched = false;
-  error.style.color = 'var(--accent)';
+  if (!isPremium()) error.style.color = 'var(--accent)';
+  error.dataset.success = 'true';
   error.textContent = '테스트 앨범을 이 브라우저에 저장했습니다.';
   nav();
-};
+  if (isPremium()) error.scrollIntoView({ block: 'nearest' });
+}
