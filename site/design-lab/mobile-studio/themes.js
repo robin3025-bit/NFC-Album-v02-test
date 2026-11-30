@@ -29,7 +29,9 @@ function themeArtwork(design) {
 }
 
 function albumCover(album) {
-  return album.photos.find(photo => photo.src)?.src || themeArtwork(activeTheme(album));
+  const design = activeTheme(album);
+  const categoryCover = design?.appearance?.pattern && themeCategories.find(category => category.id === design.categoryId)?.designs.find(entry => entry.background);
+  return album.photos.find(photo => photo.src)?.src || themeArtwork(design) || themeArtwork(categoryCover);
 }
 
 function previewAppearance(design) {
@@ -43,6 +45,7 @@ function previewAppearance(design) {
       '--preview-accent:' + (design?.accentColor || '#caebd9')
     ].join(';'),
     font: appearance?.font || 'system',
+    pattern: appearance?.pattern || '',
     player: appearance?.player || 'standard',
     frame: appearance?.frame || 'rounded',
     buttons: appearance?.buttons || 'plain',

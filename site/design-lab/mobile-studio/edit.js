@@ -66,7 +66,7 @@ nav=function(){
   $('#back').textContent=home?'목록':'수정 홈';
   $('#next').textContent='수정 내용 저장';
 };
-render=function(){if(!editingView){oldRender();return}nav();sc.className='screen-in';sc.innerHTML=dashboard?editDashboard():[info,photos,music,design,finish][step]();if(dashboard){sc.querySelectorAll('[data-edit-section]').forEach(b=>b.onclick=()=>{dashboard=false;step=+b.dataset.editSection;render();$('#scroll').scrollTop=0})}else{oldBind();if(step===0){sc.querySelector('h1').innerHTML='앨범 <u>정보 수정</u>';sc.querySelector('.desc').textContent='앨범 제목과 소개를 수정하세요.';sc.querySelector('.hero')?.remove()}if(step===4){sc.querySelector('h1').innerHTML='감상 화면 <u>미리보기</u>';sc.querySelector('.desc').textContent='수정한 앨범의 감상 화면입니다.'}}sc.onanimationend=()=>sc.classList.remove('screen-in')};
+render=function(){sc.querySelector("[data-album-audio]")?.pause();if(!editingView){oldRender();return}nav();sc.className='screen-in';sc.innerHTML=dashboard?editDashboard():[info,photos,music,design,finish][step]();if(dashboard){sc.querySelectorAll('[data-edit-section]').forEach(b=>b.onclick=()=>{dashboard=false;step=+b.dataset.editSection;render();$('#scroll').scrollTop=0})}else{oldBind();if(step===0){sc.querySelector('h1').innerHTML='앨범 <u>정보 수정</u>';sc.querySelector('.desc').textContent='앨범 제목과 소개를 수정하세요.';sc.querySelector('.hero')?.remove()}if(step===4){sc.querySelector('h1').innerHTML='감상 화면 <u>미리보기</u>';sc.querySelector('.desc').textContent='수정한 앨범의 감상 화면입니다.'}}sc.onanimationend=()=>sc.classList.remove('screen-in')};
 sc.addEventListener('input',()=>{if(editingView){requestAnimationFrame(nav)}},true);sc.addEventListener('change',()=>{if(editingView){requestAnimationFrame(nav)}},true);
 sc.addEventListener('click',event=>{
   const edit=event.target.closest('[data-edit]');

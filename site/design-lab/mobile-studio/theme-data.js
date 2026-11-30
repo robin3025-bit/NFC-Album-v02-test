@@ -156,3 +156,53 @@ const studioThemeData = [
     ]
   }
 ];
+
+/* id, name, base, text, accent, pattern, frame, player, font, layout */
+const studioThemeAdditions = {
+  retro: [
+    ['retro-02', '카세트 클럽', '#432719', '#fff2ce', '#ffc879', 'grooves', 'print', 'deck', 'mono', 'split'],
+    ['retro-03', '아날로그 극장', '#451923', '#fff1e1', '#ffa89a', 'marquee', 'arch', 'rail', 'serif', 'feature']
+  ],
+  sentimental: [
+    ['sentimental-02', '달빛 편지지', '#453759', '#fff6f0', '#eac9ff', 'linen', 'print', 'capsule', 'serif', 'feature'],
+    ['sentimental-03', '새벽의 파형', '#142641', '#edf7ff', '#94cef9', 'waves', 'orbit', 'rail', 'mono', 'split']
+  ],
+  nature: [
+    ['nature-02', '온실 일기', '#173c33', '#f5ffe9', '#b5f4a4', 'canopy', 'arch', 'capsule', 'serif', 'feature'],
+    ['nature-03', '모래와 물결', '#26424c', '#fff6dd', '#b7e9ff', 'waves', 'print', 'rail', 'grotesk', 'split']
+  ],
+  future: [
+    ['future-02', '오비탈 스테이션', '#171633', '#f5f0ff', '#c99bff', 'orbit', 'orbit', 'deck', 'mono', 'feature'],
+    ['future-03', '시그널 랩', '#082e34', '#e4fff8', '#78ffe0', 'grid', 'edge', 'rail', 'grotesk', 'split']
+  ],
+  romance: [
+    ['romance-02', '리본에 묶은 편지', '#642d42', '#fff3ef', '#ffbfcc', 'linen', 'print', 'capsule', 'serif', 'split'],
+    ['romance-03', '자정의 무도회', '#3d2548', '#fff5fb', '#fac1de', 'orbit', 'arch', 'deck', 'serif', 'feature']
+  ],
+  minimal: [
+    ['minimal-02', '한 줄의 여백', '#e5e8e6', '#202922', '#345641', 'grid', 'edge', 'rail', 'mono', 'split'],
+    ['minimal-03', '빛의 균형', '#253747', '#f1f7fc', '#abd8ec', 'halftone', 'orbit', 'capsule', 'grotesk', 'feature']
+  ],
+  classic: [
+    ['classic-02', '오페라 박스', '#391726', '#fff4d7', '#ffd28a', 'marquee', 'arch', 'deck', 'serif', 'feature'],
+    ['classic-03', '백자 살롱', '#f0eadb', '#2b2420', '#72473e', 'linen', 'edge', 'rail', 'grotesk', 'split']
+  ],
+  art: [
+    ['art-02', '콜라주 아틀리에', '#45316a', '#fff5e6', '#ffca80', 'collage', 'print', 'deck', 'grotesk', 'split'],
+    ['art-03', '몽상의 창', '#31384f', '#ffeffe', '#e8aef8', 'orbit', 'arch', 'capsule', 'serif', 'feature']
+  ],
+  travel: [
+    ['travel-02', '차창 너머 지도', '#244b4d', '#fcf8dc', '#b9e9bd', 'grid', 'edge', 'rail', 'mono', 'split'],
+    ['travel-03', '해안 우체국', '#254157', '#fff6e5', '#ffce9d', 'waves', 'print', 'capsule', 'serif', 'feature']
+  ],
+  season: [
+    ['season-02', '초여름 소풍', '#32452e', '#fffbe5', '#e7f783', 'canopy', 'orbit', 'deck', 'grotesk', 'split'],
+    ['season-03', '첫눈 극장', '#263b63', '#eff6ff', '#a5d9ff', 'halftone', 'arch', 'rail', 'serif', 'feature']
+  ]
+};
+
+for (const category of studioThemeData) {
+  for (const [id, name, baseColor, textColor, accentColor, pattern, frame, player, font, layout] of studioThemeAdditions[category.id] || []) {
+    category.designs.push({ id, name, baseColor, textColor, accentColor, appearance: { pattern, frame, player, font, layout } });
+  }
+}

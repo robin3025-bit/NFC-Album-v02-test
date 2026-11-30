@@ -233,22 +233,63 @@ function info() {
   </section>`;
 }
 
-function albumPreview(album = state) {
+function albumPreview(album = state, listen = false) {
   const design = activeTheme(album);
   const appearance = previewAppearance(design);
   const cover = albumCover(album);
   return `<div class="phone" style="${esc(appearance.style)}" data-theme="${esc(design?.id || '')}"
     data-font="${esc(appearance.font)}" data-player="${esc(appearance.player)}" data-frame="${esc(appearance.frame)}"
-    data-buttons="${esc(appearance.buttons)}" data-layout="${esc(appearance.layout)}">
+    data-buttons="${esc(appearance.buttons)}" data-layout="${esc(appearance.layout)}" data-pattern="${esc(appearance.pattern)}">
     ${cover ? `<img src="${esc(cover)}" alt="대표 사진">` : ''}
     <div class="preview-content">
       <h3>${esc(album.title || '나의 음악 앨범')}</h3>
       <p class="preview-track">${esc(album.tracks[0] ? trackTitle(album.tracks[0]) : '음악 없음')}</p>
-      <div class="mini-controls" aria-hidden="true"><span>‹</span><span>▶</span><span>›</span></div>
+      ${listen && album.tracks.some(track => track.src) ? `<div class="mini-controls">
+        <button type="button" data-listen="-1" aria-label="이전 곡">‹</button>
+        <button type="button" data-listen="play" aria-label="재생">▶</button>
+        <button type="button" data-listen="1" aria-label="다음 곡">›</button>
+        <audio data-album-audio preload="none" hidden></audio>
+      </div>` : '<div class="mini-controls" aria-hidden="true"><span>‹</span><span>▶</span><span>›</span></div>'}
       <p class="preview-order">${album.tracks.map(track => esc(trackTitle(track))).join(' · ') || '당신의 이야기가 시작됩니다'}</p>
       <p class="preview-theme-name">${esc(design?.name || '기본 미리보기')}</p>
     </div>
   </div>`;
+}
+
+function bindAlbumListening() {
+  const audio = $('[data-album-audio]');
+  if (!audio) return;
+  const tracks = state.tracks.filter(track => track.src);
+  const play = $('[data-listen="play"]');
+  let index = 0;
+  const load = () => {
+    audio.src = tracks[index].src;
+    $('.preview-track').textContent = trackTitle(tracks[index]);
+  };
+  const update = () => {
+    play.textContent = audio.paused ? '▶' : 'Ⅱ';
+    play.setAttribute('aria-label', audio.paused ? '재생' : '일시정지');
+  };
+  const start = () => audio.play().catch(update);
+  audio.onplay = audio.onpause = update;
+  audio.onended = () => {
+    if (index + 1 < tracks.length) { index++; load(); start(); }
+    else update();
+  };
+  play.onclick = () => {
+    if (audio.paused) start();
+    else audio.pause();
+  };
+  for (const button of sc.querySelectorAll('[data-listen]:not([data-listen="play"])')) {
+    button.disabled = tracks.length < 2;
+    button.onclick = () => {
+      const wasPlaying = !audio.paused;
+      index = (index + Number(button.dataset.listen) + tracks.length) % tracks.length;
+      load();
+      if (wasPlaying) start();
+    };
+  }
+  load();
 }
 
 function themeGroup() {
@@ -259,7 +300,7 @@ function themeCard(design, next = false) {
   const artwork = themeArtwork(design);
   const contents = `${artwork ? `<img src="${esc(artwork)}" alt="" draggable="false">` : ''}
     <span>${esc(design.name)}</span>`;
-  const style = `style="--card-base:${esc(design.baseColor || '#173e31')}"`;
+  const style = `data-pattern="${esc(design.appearance?.pattern || '')}" style="--card-base:${esc(design.baseColor || '#173e31')};--preview-accent:${esc(design.accentColor || '#caebd9')}"`;
   return next
     ? `<button type="button" class="theme-card" data-theme-next aria-label="다음 시안 · ${esc(design.name)}" ${style}>${contents}</button>`
     : `<div class="theme-card" ${style}>${contents}</div>`;
@@ -370,12 +411,12 @@ function finish() {
   if (isPremium()) return `<h1>앨범 완성</h1>
     <p class="desc">감상 화면과 공개 설정을 확인한 뒤 앨범을 저장하세요.</p>
     <div class="studio-finish">
-      <section class="studio-preview-card" aria-label="앨범 감상 미리보기">${albumPreview()}</section>
+      <section class="studio-preview-card" aria-label="앨범 감상 미리보기">${albumPreview(state, Boolean(editingView))}</section>
       <div class="studio-finish-details">${finishDetails()}</div>
     </div>`;
   return `<h1>당신의 앨범이<br><em>완성되어 가요.</em></h1>
     <p class="desc">마지막으로 감상 화면과 공개 설정을 확인해 주세요.</p>
-    ${albumPreview()}${finishDetails()}`;
+    ${albumPreview(state, Boolean(editingView))}${finishDetails()}`;
 }
 
 function finishDetails() {
@@ -426,6 +467,7 @@ function bind() {
   if (step === 2) bindMedia('track');
   if (step === 3) bindDesign();
   if (step === 4) {
+    if (editingView) bindAlbumListening();
     $('#private').onchange = event => {
       state.private = event.target.checked;
       queueDraft();
