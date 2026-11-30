@@ -16,3 +16,8 @@ for (const name of ["index.html", "style.css", "app.js", "tab-control.js", "driv
   await cp(new URL(name, source), new URL(name, output), { recursive: name === "backgrounds" || name === "nfc-tabs" || name === "design-lab" });
 }
 await writeFile(new URL("config.js", output), config.replace(placeholder, `export const browserKey = ${JSON.stringify(key)};`));
+
+const integration = new URL("integration/", output);
+await cp(new URL("integration/", source), integration, { recursive: true });
+await cp(new URL("backgrounds/", source), new URL("backgrounds/", integration), { recursive: true });
+await cp(new URL("config.js", output), new URL("config.js", integration));
